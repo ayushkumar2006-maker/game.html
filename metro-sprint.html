@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>METRO SPRINT</title>
+  <style>
+    _ { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #141224;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+      color: #fff;
+    }
+    #game-shell {
+      position: relative;
+      width: min(100vw, 200vh);
+      aspect-ratio: 2 / 1;
+      max-height: 100vh;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      background: #1e1936;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    #hud {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 16px;
+      background: linear-gradient(to bottom, rgba(15, 13, 30, 0.72), rgba(15, 13, 30, 0));
+      pointer-events: none;
+      font-size: clamp(12px, 1.5vw, 16px);
+      font-weight: 700;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    }
+    .hud-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      background: rgba(15, 13, 30, 0.62);
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .menu-btn {
+      pointer-events: auto;
+      background: rgba(255, 209, 102, 0.18);
+      border: 1px solid #ffd166;
+      color: #ffd166;
+      font-weight: 800;
+      font-size: clamp(11px, 1.3vw, 14px);
+      padding: 4px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.12s ease;
+    }
+    .menu-btn:hover { background: rgba(255, 209, 102, 0.32); transform: translateY(-1px); }
+    .menu-btn:active { transform: translateY(1px); }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 13, 30, 0.70);
+      backdrop-filter: blur(3px);
+      text-align: center;
+    }
+    .overlay.hidden { display: none; }
+    h1 {
+      font-size: clamp(28px, 5vw, 54px);
+      letter-spacing: 3px;
+      color: #ffd166;
+      text-shadow: 0 4px 0 #8a4b08, 0 8px 24px rgba(0,0,0,0.5);
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      font-size: clamp(12px, 1.6vw, 16px);
+      color: #e2e8f0;
+      margin-bottom: 18px;
+    }
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(110px, 1fr));
+      gap: 10px;
+      width: min(94%, 680px);
+      margin-bottom: 20px;
+    }
+    .char-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      padding: 10px 8px;
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .char-btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.18); }
+    .char-btn.active {
+      border-color: #ffd166;
+      background: rgba(255, 209, 102, 0.2);
+      box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.3);
+    }
+    .swatch {
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      margin: 0 auto 6px;
+      border: 2px solid rgba(255,255,255,0.85);
+    }
+    .char-name { font-weight: 800; font-size: 14px; }
+    .char-perk { font-size: 11px; color: #e2e8f0; margin-top: 3px; line-height: 1.25; }
+    .primary-btn {
+      background: linear-gradient(180deg, #ffbe0b, #fb8500);
+      color: #161224;
+      font-weight: 900;
+      font-size: clamp(15px, 2vw, 20px);
+      letter-spacing: 1.5px;
+      padding: 12px 34px;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #9c4a00;
+      transition: transform 0.08s ease;
+    }
+    .primary-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #9c4a00; }
+    .secondary-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+    }
+    .secondary-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      font-weight: 800;
+      font-size: clamp(13px, 1.6vw, 17px);
+      letter-spacing: 1px;
+      padding: 11px 24px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+    .secondary-btn:hover { background: rgba(255, 255, 255, 0.24); }
+    .secondary-btn:active { transform: translateY(2px); }
+    .stats-row {
+      display: flex;
+      gap: 16px;
+      margin: 10px 0 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+      font-size: clamp(14px, 2vw, 20px);
+      font-weight: 700;
+    }
+    .hint {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+    <div id="hud">
+      <div class="hud-group">
+        <button type="button" class="menu-btn" id="hudMenuBtn">MENU</button>
+        <span class="pill" id="hudChar">Runner: Ayush</span>
+        <span class="pill" id="hudShield" style="display:none;">Shield: READY</span>
+      </div>
+      <div class="hud-group">
+        <span class="pill" id="hudCoins">Coins: 0</span>
+        <span class="pill" id="hudScore">Score: 0</span>
+        <span class="pill" id="hudBest">Best: 0</span>
+      </div>
+    </div>
+
+    <div id="startScreen" class="overlay">
+      <h1>METRO SPRINT</h1>
+      <p class="subtitle">Choose your runner and sprint across the Varanasi Ghats</p>
+      <div class="char-grid" id="charGrid"></div>
+      <button class="primary-btn" id="startBtn">START</button>
+      <p class="hint">Space / Up / Tap: Jump & Double Jump  •  Down: Fast-Drop / Slide</p>
+    </div>
+
+    <div id="gameOverScreen" class="overlay hidden">
+      <h1>GAME OVER</h1>
+      <div class="stats-row">
+        <span class="pill" id="finalScore">Score: 0</span>
+        <span class="pill" id="finalCoins">Coins: 0</span>
+        <span class="pill" id="finalBest">Best: 0</span>
+      </div>
+      <div class="secondary-actions">
+        <button class="primary-btn" id="restartBtn">PLAY AGAIN</button>
+        <button type="button" class="secondary-btn" id="gameOverMenuBtn">CHANGE CHARACTER / MENU</button>
+      </div>
+      <p class="hint">Press Space or Enter to restart  •  Esc for Menu</p>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const CANVAS_W = 800;
+      const CANVAS_H = 400;
+      const GROUND_Y = 338;
+      const FIXED_SPEED = 340;
+      const STORAGE_KEY = "metro_sprint_best_v1";
+
+      const loadSprite = (sources) => {
+        const img = new Image();
+        let idx = 0;
+        img.ready = false;
+        const tryNext = () => {
+          if (idx >= sources.length) return;
+          img.src = sources[idx++];
+        };
+        img.onload = () => {
+          img.ready = img.complete && img.naturalWidth > 0 && img.naturalHeight > 0;
+        };
+        img.onerror = tryNext;
+        tryNext();
+        return img;
+      };
+
+      const bgImg = loadSprite(["background.png", "background.jpeg", "background.jpg"]);
+      const ayushSheet = loadSprite(["ayush-sheet.png", "ayush-sheet(2).jpeg", "ayush-sheet.jpeg", "ayush-sheet.jpg"]);
+      const sakshamSheet = loadSprite(["saksham-sheet.png", "saksham-sheet(1).jpeg", "saksham-sheet.jpeg", "saksham-sheet.jpg"]);
+
+      const SHEET_FRAMES = {
+        ayush: {
+          run: [
+            [0.01, 0.04, 0.155, 0.29],
+            [0.175, 0.04, 0.155, 0.29],
+            [0.34, 0.04, 0.155, 0.29],
+            [0.505, 0.04, 0.155, 0.29],
+            [0.67, 0.04, 0.155, 0.29],
+            [0.835, 0.04, 0.155, 0.29]
+          ],
+          jump: [
+            [0.12, 0.39, 0.18, 0.31],
+            [0.30, 0.35, 0.21, 0.32],
+            [0.51, 0.39, 0.19, 0.31],
+            [0.70, 0.41, 0.17, 0.30]
+          ],
+          slide: [
+            [0.25, 0.77, 0.25, 0.18],
+            [0.51, 0.77, 0.24, 0.18]
+          ]
+        },
+        saksham: {
+          run: [
+            [0.01, 0.05, 0.16, 0.28],
+            [0.175, 0.05, 0.16, 0.28],
+            [0.34, 0.05, 0.16, 0.28],
+            [0.505, 0.05, 0.16, 0.28],
+            [0.67, 0.05, 0.16, 0.28],
+            [0.835, 0.05, 0.16, 0.28]
+          ],
+          jump: [
+            [0.11, 0.42, 0.18, 0.27],
+            [0.31, 0.35, 0.20, 0.30],
+            [0.50, 0.38, 0.20, 0.28],
+            [0.71, 0.42, 0.18, 0.27]
+          ],
+          slide: [
+            [0.26, 0.76, 0.25, 0.19],
+            [0.52, 0.76, 0.24, 0.19]
+          ]
+        }
+      };
+
+      const CHARACTERS = {
+        Ayush:    { color: "#00d4ff", accent: "#e0f7ff", perk: "Wider coin pickup",     magnet: 44, jumpMult: 1.0,  scoreMult: 1.0, shield: 0 },
+        Saksham:  { color: "#ff3b5c", accent: "#ffe3e8", perk: "Higher jump",           magnet: 16, jumpMult: 1.14, scoreMult: 1.0, shield: 0 },
+        Anitesh:  { color: "#9b5de5", accent: "#f3e8ff", perk: "1.5x score bonus",      magnet: 16, jumpMult: 1.0,  scoreMult: 1.5, shield: 0 },
+        Rajat:    { color: "#22c55e", accent: "#dcfce7", perk: "1 extra shield",        magnet: 16, jumpMult: 1.0,  scoreMult: 1.0, shield: 1 }
+      };
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      const hud = document.getElementById("hud");
+      const hudMenuBtn = document.getElementById("hudMenuBtn");
+      const hudChar = document.getElementById("hudChar");
+      const hudShield = document.getElementById("hudShield");
+      const hudCoins = document.getElementById("hudCoins");
+      const hudScore = document.getElementById("hudScore");
+      const hudBest = document.getElementById("hudBest");
+
+      const startScreen = document.getElementById("startScreen");
+      const gameOverScreen = document.getElementById("gameOverScreen");
+      const charGrid = document.getElementById("charGrid");
+      const startBtn = document.getElementById("startBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
+      const finalScore = document.getElementById("finalScore");
+      const finalCoins = document.getElementById("finalCoins");
+      const finalBest = document.getElementById("finalBest");
+
+      let selectedChar = "Ayush";
+      let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+      let state = "MENU";
+
+      const player = {
+        x: 118, y: GROUND_Y, vy: 0, baseW: 34, baseH: 60, slideH: 30,
+        jumpsUsed: 0, maxJumps: 2, sliding: false, slideTimer: 0,
+        animTime: 0, shield: 0, invulnTimer: 0
+      };
+
+      let speed = FIXED_SPEED, score = 0, coinsCollected = 0, obstacleTimer = 1.1;
+      let coinPatternTimer = 0.7, scrollDistance = 0, obstacles = [], coins = [], particles = [], lastTimestamp = 0;
+
+      Object.entries(CHARACTERS).forEach(([name, cfg]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "char-btn" + (name === selectedChar ? " active" : "");
+        btn.innerHTML = `
+          <div class="swatch" style="background:${cfg.color}"></div>
+          <div class="char-name">${name}</div>
+          <div class="char-perk">${cfg.perk}</div>
+        `;
+        btn.addEventListener("click", () => {
+          selectedChar = name;
+          document.querySelectorAll(".char-btn").forEach(el => el.classList.remove("active"));
+          btn.classList.add("active");
+          updateHud();
+        });
+        charGrid.appendChild(btn);
+      });
+
+      function resetGame() {
+        const cfg = CHARACTERS[selectedChar];
+        Object.assign(player, {
+          x: 118, y: GROUND_Y, vy: 0, jumpsUsed: 0,
+          sliding: false, slideTimer: 0, animTime: 0,
+          shield: cfg.shield, invulnTimer: 0
+        });
+        speed = FIXED_SPEED; score = 0; coinsCollected = 0; obstacleTimer = 1.05; coinPatternTimer = 0.55;
+        scrollDistance = 0; obstacles = []; coins = []; particles = [];
+        updateHud();
+      }
+
+      function openMenu() {
+        const finalVal = Math.floor(score);
+        if (finalVal > bestScore) {
+          bestScore = finalVal;
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+        }
+        resetGame();
+        state = "MENU";
+        hud.style.display = "none";
+        gameOverScreen.classList.add("hidden");
+        startScreen.classList.remove("hidden");
+        document.querySelectorAll(".char-btn").forEach(el => {
+          const label = el.querySelector(".char-name")?.textContent;
+          el.classList.toggle("active", label === selectedChar);
+        });
+      }
+
+      function startGame() {
+        resetGame();
+        state = "PLAYING";
+        startScreen.classList.add("hidden");
+        gameOverScreen.classList.add("hidden");
+        hud.style.display = "flex";
+      }
+
+      function triggerGameOver() {
+        state = "GAMEOVER";
+        const finalVal = Math.floor(score);
+        if (finalVal > bestScore) {
+          bestScore = finalVal;
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+        }
+        updateHud();
+        finalScore.textContent = `Score: ${finalVal}`;
+        finalCoins.textContent = `Coins: ${coinsCollected}`;
+        finalBest.textContent = `Best: ${bestScore}`;
+        hud.style.display = "none";
+        gameOverScreen.classList.remove("hidden");
+      }
+
+      function updateHud() {
+        const cfg = CHARACTERS[selectedChar];
+        hudChar.textContent = `Runner: ${selectedChar}`;
+        hudCoins.textContent = `Coins: ${coinsCollected}`;
+        hudScore.textContent = `Score: ${Math.floor(score)}`;
+        hudBest.textContent = `Best: ${bestScore}`;
+        if (cfg.shield > 0) {
+          hudShield.style.display = "inline-block";
+          hudShield.textContent = player.shield > 0 ? "Shield: READY" : "Shield: USED";
+          hudShield.style.color = player.shield > 0 ? "#4ade80" : "#94a3b8";
+        } else {
+          hudShield.style.display = "none";
+        }
+      }
+
+      function jumpAction() {
+        if (state !== "PLAYING") return;
+        if (player.jumpsUsed < player.maxJumps) {
+          const cfg = CHARACTERS[selectedChar];
+          player.vy = -590 * cfg.jumpMult;
+          player.jumpsUsed += 1;
+          player.sliding = false;
+          player.slideTimer = 0;
+          spawnBurst(player.x, player.y, cfg.color, 7);
+        }
+      }
+
+      function downAction() {
+        if (state !== "PLAYING") return;
+        if (player.y < GROUND_Y - 1) {
+          player.vy = Math.max(player.vy, 760);
+        } else {
+          player.sliding = true;
+          player.slideTimer = 0.55;
+        }
+      }
+
+      function spawnBurst(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 60 + Math.random() * 140;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 40,
+            life: 0.35 + Math.random() * 0.2,
+            maxLife: 0.55,
+            color
+          });
+        }
+      }
+
+      function spawnObstacle() {
+        const roll = Math.random();
+        if (roll < 0.42) {
+          obstacles.push({ type: "barrier", x: CANVAS_W + 30, y: GROUND_Y - 44, w: 28, h: 44 });
+        } else if (roll < 0.75) {
+          obstacles.push({ type: "crate", x: CANVAS_W + 30, y: GROUND_Y - 38, w: 42, h: 38 });
+        } else {
+          obstacles.push({ type: "drone", x: CANVAS_W + 30, y: GROUND_Y - 68, w: 44, h: 26, phase: Math.random() * 6 });
+        }
+      }
+
+      function spawnCoinPattern() {
+        const startX = CANVAS_W + 40;
+        if (Math.random() < 0.55) {
+          for (let i = 0; i < 5; i++) {
+            const t = i / 4;
+            coins.push({ x: startX + i * 38, y: GROUND_Y - 42 - Math.sin(t * Math.PI) * 86, r: 10, phase: i * 0.4 });
+          }
+        } else {
+          const y = Math.random() < 0.5 ? GROUND_Y - 26 : GROUND_Y - 96;
+          for (let i = 0; i < 4; i++) coins.push({ x: startX + i * 38, y, r: 10, phase: i * 0.35 });
+        }
+      }
+
+      function rectsOverlap(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function update(dt) {
+        scrollDistance += speed * dt;
+        if (state !== "PLAYING") { player.animTime += dt * 4; return; }
+
+        const cfg = CHARACTERS[selectedChar];
+        speed = FIXED_SPEED;
+        score += (speed * 0.045) * cfg.scoreMult * dt;
+
+        player.vy += 1550 * dt;
+        player.y += player.vy * dt;
+        if (player.y >= GROUND_Y) { player.y = GROUND_Y; player.vy = 0; player.jumpsUsed = 0; }
+        if (player.sliding && (player.slideTimer -= dt) <= 0) player.sliding = false;
+        if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+        player.animTime += dt * (speed / 30);
+
+        if ((obstacleTimer -= dt) <= 0) {
+          spawnObstacle();
+          obstacleTimer = 1.05 + Math.random() * 0.55;
+        }
+        if ((coinPatternTimer -= dt) <= 0) {
+          spawnCoinPattern();
+          coinPatternTimer = 1.25 + Math.random() * 0.9;
+        }
+
+        const curH = player.sliding ? player.slideH : player.baseH;
+        const playerBox = { x: player.x - 11, y: player.y - curH + 5, w: 22, h: curH - 8 };
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const ob = obstacles[i];
+          ob.x -= speed * dt;
+          if (ob.type === "drone") ob.phase += dt * 7;
+          if (rectsOverlap(playerBox, { x: ob.x + 4, y: ob.y + 4, w: ob.w - 8, h: ob.h - 6 })) {
+            if (player.shield > 0) {
+              player.shield -= 1; player.invulnTimer = 1.1;
+              spawnBurst(ob.x + ob.w / 2, ob.y + ob.h / 2, "#4ade80", 16);
+              obstacles.splice(i, 1); updateHud(); continue;
+            } else if (player.invulnTimer <= 0) {
+              spawnBurst(player.x, player.y - curH / 2, cfg.color, 20);
+              triggerGameOver(); return;
+            }
+          }
+          if (ob.x + ob.w < -60) obstacles.splice(i, 1);
+        }
+
+        const pickupRadius = 24 + cfg.magnet, playerCenterY = player.y - curH / 2;
+        for (let i = coins.length - 1; i >= 0; i--) {
+          const c = coins[i];
+          c.x -= speed * dt; c.phase += dt * 6;
+          const dx = player.x - c.x, dy = playerCenterY - c.y, dist = Math.hypot(dx, dy);
+          if (dist < pickupRadius * 2.1 && cfg.magnet > 20) {
+            c.x += (dx / Math.max(1, dist)) * 340 * dt;
+            c.y += (dy / Math.max(1, dist)) * 340 * dt;
+          }
+          if (dist < pickupRadius) {
+            coinsCollected += 1; score += 25 * cfg.scoreMult;
+            spawnBurst(c.x, c.y, "#ffd166", 6); coins.splice(i, 1); continue;
+          }
+          if (c.x < -40) coins.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 380 * dt;
+          if ((p.life -= dt) <= 0) particles.splice(i, 1);
+        }
+        updateHud();
+      }
+
+      function drawBackground() {
+        if (bgImg.ready) {
+          const period = CANVAS_W * 2;
+          const offset = -(scrollDistance * 0.22) % period;
+          const drawTile = (x, mirror) => {
+            ctx.save();
+            if (mirror) {
+              ctx.translate(x + CANVAS_W, 0);
+              ctx.scale(-1, 1);
+              ctx.drawImage(bgImg, 0, 0, CANVAS_W, GROUND_Y);
+            } else {
+              ctx.drawImage(bgImg, x, 0, CANVAS_W, GROUND_Y);
+            }
+            ctx.restore();
+          };
+          for (let base = offset - period; base < CANVAS_W + period; base += period) {
+            drawTile(base, false);
+            drawTile(base + CANVAS_W, true);
+          }
+        } else {
+          const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+          sky.addColorStop(0, "#2b1d59"); sky.addColorStop(0.52, "#c84b6c"); sky.addColorStop(1, "#ffb56b");
+          ctx.fillStyle = sky; ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+        }
+        ctx.fillStyle = "rgba(38, 30, 28, 0.78)"; ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
+        ctx.fillStyle = "#ffd166"; ctx.fillRect(0, GROUND_Y, CANVAS_W, 4);
+        ctx.fillStyle = "rgba(255, 224, 178, 0.28)";
+        const slabStep = 48, slabOffset = -(scrollDistance % slabStep);
+        for (let x = slabOffset - slabStep; x < CANVAS_W + slabStep; x += slabStep) {
+          ctx.fillRect(Math.round(x), GROUND_Y + 14, 24, 6);
+        }
+      }
+
+      function drawSheetCharacter(sheet, key) {
+        const frames = SHEET_FRAMES[key];
+        if (!frames || !sheet || !sheet.ready) return false;
+
+        let rect, drawW, drawH, offsetY;
+        if (player.sliding) {
+          const slideIdx = Math.floor(player.animTime * 0.5) % frames.slide.length;
+          rect = frames.slide[slideIdx];
+          drawW = key === "saksham" ? 106 : 96;
+          drawH = 52;
+          offsetY = -drawH + 4;
+        } else if (player.y < GROUND_Y - 4) {
+          const jumpIdx = player.vy < -120 ? 1 : (player.vy < 180 ? 2 : 3);
+          rect = frames.jump[jumpIdx] || frames.jump[0];
+          drawW = 78;
+          drawH = 78;
+          offsetY = -drawH + 6;
+        } else {
+          const runIdx = Math.floor(player.animTime) % frames.run.length;
+          rect = frames.run[runIdx];
+          drawW = 78;
+          drawH = 78;
+          offsetY = -drawH + 6;
+        }
+
+        const [nx, ny, nw, nh] = rect;
+        const sx = Math.max(0, Math.min(sheet.naturalWidth - 1, Math.round(nx * sheet.naturalWidth)));
+        const sy = Math.max(0, Math.min(sheet.naturalHeight - 1, Math.round(ny * sheet.naturalHeight)));
+        const sw = Math.max(1, Math.min(sheet.naturalWidth - sx, Math.round(nw * sheet.naturalWidth)));
+        const sh = Math.max(1, Math.min(sheet.naturalHeight - sy, Math.round(nh * sheet.naturalHeight)));
+
+        const dx = Math.round(-drawW / 2);
+        const dy = Math.round(offsetY);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(dx, dy, drawW, drawH);
+        ctx.clip();
+        ctx.drawImage(sheet, sx, sy, sw, sh, dx, dy, drawW, drawH);
+        ctx.restore();
+        return true;
+      }
+
+      function drawRunner() {
+        const cfg = CHARACTERS[selectedChar];
+        if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) return;
+
+        ctx.save();
+        ctx.translate(Math.round(player.x), Math.round(player.y));
+
+        if (player.shield > 0) {
+          ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, -30, 36, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        if (selectedChar === "Ayush" && drawSheetCharacter(ayushSheet, "ayush")) {
+          ctx.restore();
+          return;
+        }
+
+        if (selectedChar === "Saksham" && drawSheetCharacter(sakshamSheet, "saksham")) {
+          ctx.restore();
+          return;
+        }
+
+        const swing = Math.sin(player.animTime) * 11;
+        if (player.sliding) {
+          ctx.fillStyle = cfg.color;
+          ctx.beginPath(); ctx.roundRect(-24, -24, 48, 20, 8); ctx.fill();
+          ctx.fillStyle = cfg.accent;
+          ctx.beginPath(); ctx.arc(16, -22, 10, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 7; ctx.lineCap = "round";
+          const legOffset = player.y < GROUND_Y - 2 ? 8 : swing;
+          ctx.beginPath();
+          ctx.moveTo(-4, -20); ctx.lineTo(-4 - legOffset, -2);
+          ctx.moveTo(4, -20); ctx.lineTo(4 + legOffset, -2);
+          ctx.stroke();
+
+          ctx.fillStyle = cfg.color;
+          ctx.beginPath(); ctx.roundRect(-14, -44, 28, 26, 7); ctx.fill();
+
+          ctx.fillStyle = cfg.accent;
+          ctx.beginPath(); ctx.arc(0, -54, 12, 0, Math.PI * 2); ctx.fill();
+
+          ctx.strokeStyle = cfg.color; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(0, -39); ctx.lineTo(swing * 0.9, -26); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawObstacles() {
+        for (const ob of obstacles) {
+          if (ob.type === "barrier") {
+            ctx.fillStyle = "#ef4444"; ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+            ctx.fillStyle = "#fff"; ctx.fillRect(ob.x, ob.y + 8, ob.w, 8); ctx.fillRect(ob.x, ob.y + 26, ob.w, 8);
+          } else if (ob.type === "crate") {
+            ctx.fillStyle = "#b45309"; ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+            ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 3; ctx.strokeRect(ob.x + 3, ob.y + 3, ob.w - 6, ob.h - 6);
+          } else {
+            const bob = Math.sin(ob.phase) * 4;
+            ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.roundRect(ob.x, ob.y + bob, ob.w, ob.h, 10); ctx.fill();
+            ctx.fillStyle = "#0f172a"; ctx.fillRect(ob.x + 8, ob.y + bob + 8, 8, 8); ctx.fillRect(ob.x + 26, ob.y + bob + 8, 8, 8);
+          }
+        }
+      }
+
+      function drawCoins() {
+        for (const c of coins) {
+          const scaleX = Math.max(0.28, Math.abs(Math.cos(c.phase)));
+          ctx.save(); ctx.translate(c.x, c.y); ctx.scale(scaleX, 1);
+          ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(0, 0, c.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fff3b0"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+        }
+      }
+
+      function drawParticles() {
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function render() { drawBackground(); drawCoins(); drawObstacles(); drawRunner(); drawParticles(); }
+
+      function loop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, Math.max(0, (timestamp - lastTimestamp) / 1000));
+        lastTimestamp = timestamp;
+        update(dt); render(); requestAnimationFrame(loop);
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (["Space", "ArrowUp", "ArrowDown", "Enter", "Escape"].includes(e.code)) e.preventDefault();
+        if (e.code === "Escape" && state !== "MENU") {
+          openMenu();
+        } else if (e.code === "Space" || e.code === "ArrowUp") {
+          if (state === "PLAYING") jumpAction(); else if (state === "GAMEOVER") startGame();
+        } else if (e.code === "ArrowDown") downAction();
+        else if (e.code === "Enter" && state !== "PLAYING") startGame();
+      });
+
+      canvas.addEventListener("pointerdown", () => { if (state === "PLAYING") jumpAction(); });
+      hudMenuBtn.addEventListener("click", openMenu);
+      gameOverMenuBtn.addEventListener("click", openMenu);
+      startBtn.addEventListener("click", startGame);
+      restartBtn.addEventListener("click", startGame);
+      updateHud(); requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
